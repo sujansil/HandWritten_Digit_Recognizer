@@ -1,0 +1,38 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+
+# Downloaded MNIST data
+/data/
+
+# Intermediate model checkpoints; keep the final trained model
+/model*.json
+!/model_full_best.json
+/checkpoints/
+
+# Training logs and temporary files
+*.log
+*.tmp
+*.swp
+*~
+/tmp/
+
+# LaTeX build artifacts (keep the .tex and final .pdf)
+*.aux
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
