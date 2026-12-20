@@ -1,32 +1,409 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f7f0d9">
-  <meta name="description" content="Sujan Kumar Sil's working notebook: software, mathematics, experiments, and the questions behind them.">
-  <title>Sujan Kumar Sil — a working notebook</title>
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="assets/SujanNotebook-Alphabet.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=font-08">
-  <script type="module" src="app.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Handwritten digit recognizer — a neural network from scratch</title>
+<meta name="description" content="Draw a digit from 0 to 9 and see what a small neural network, first written in plain Python, predicts. The model runs entirely in your browser.">
+<style>
+:root{--bg:#101417;--surface:#171d21;--line:#303b40;--muted:#9daeb4;--text:#edf1ef;--mint:#a9f2c6;--deep:#0d1012;--danger:#ffb6b6;--radius:18px}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 18% 0%,#1e302c 0%,transparent 42%),var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+button,input{font:inherit}
+main{max-width:1150px;margin:auto;padding:40px 28px 28px}
+header{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:32px}
+.eyebrow{color:var(--mint);font-family:ui-monospace,monospace;font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 10px}
+h1{font-size:clamp(30px,5vw,54px);letter-spacing:-.055em;line-height:1.05;font-weight:560;margin:0 0 10px}
+.subtitle{font-size:15px;color:var(--muted);margin:0;line-height:1.5}
+.architecture{white-space:nowrap;padding:10px 14px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font:12px ui-monospace,monospace}
+.architecture strong{color:var(--text);font-weight:500}
+.layout{display:grid;grid-template-columns:minmax(0,1.13fr) minmax(0,1fr);gap:20px;align-items:stretch}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px;min-width:0}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+h2{font-size:15px;font-weight:600;margin:0}
+.kbd{color:var(--muted);font-size:12px}
+.drawing-frame{position:relative;background:#0b0d0e;border:1px solid #37443f;border-radius:12px;overflow:hidden;aspect-ratio:1;max-height:480px;margin:auto}
+#drawing{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+.drawing-frame:focus-within{outline:2px solid var(--mint);outline-offset:3px}
+.placeholder{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;text-align:center}
+.placeholder span{display:block;color:#718079;font-size:13px}
+.placeholder svg{margin:0 auto 11px;display:block;width:36px;height:36px;color:#677770}
+.placeholder[hidden]{display:none}
+.actions{display:flex;gap:10px;margin-top:16px}
+button{border-radius:10px;min-height:46px;cursor:pointer;padding:10px 17px;font-weight:600;transition:background .15s,border-color .15s,transform .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+button:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{cursor:not-allowed;opacity:.45}
+.primary{background:var(--mint);color:#10251b;border:1px solid var(--mint);flex:1}
+.primary:hover:not(:disabled){background:#cefbdc}
+.secondary{background:transparent;border:1px solid #47565a;color:var(--text)}
+.secondary:hover{background:#263034;border-color:#617373}
+.brush-row{display:flex;align-items:center;gap:12px;margin-top:17px;color:var(--muted);font-size:12px}
+.brush-row input{flex:1;min-width:0;accent-color:var(--mint);height:4px;cursor:pointer}
+.brush-row output{min-width:24px;text-align:right;font:12px ui-monospace,monospace}
+.result-top{display:grid;grid-template-columns:minmax(0,1fr) 138px;gap:16px;align-items:start;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.result-label{color:var(--muted);font-size:12px;margin:0 0 3px}
+.prediction{font-size:clamp(90px,14vw,150px);line-height:.96;font-weight:500;letter-spacing:-.08em;margin:6px 0 12px;font-variant-numeric:tabular-nums;color:var(--mint);min-height:.96em}
+.prediction.empty{color:#455452}
+.prob-summary{font-size:14px;color:var(--text);font-variant-numeric:tabular-nums;min-height:22px}
+.preview-label{font-size:12px;color:var(--muted);margin:0 0 8px}
+.preview-wrap{position:relative;aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:#080b0c;overflow:hidden}
+#preview{width:100%;height:100%;display:block;image-rendering:pixelated}
+.preview-empty{position:absolute;inset:0;display:grid;place-items:center;color:#63716f;font:11px ui-monospace,monospace;pointer-events:none}
+.preview-empty[hidden]{display:none}
+.distribution-title{display:flex;justify-content:space-between;align-items:center;margin:19px 0 12px}
+.distribution-title span{font:11px ui-monospace,monospace;color:var(--muted)}
+.probabilities{display:grid;gap:9px}
+.prob-row{display:grid;grid-template-columns:18px minmax(0,1fr) 56px;align-items:center;gap:10px;font:12px ui-monospace,monospace;color:var(--muted)}
+.track{height:8px;background:#263136;border-radius:99px;overflow:hidden}
+.bar{width:0;height:100%;background:#536d65;border-radius:99px;transition:width .24s ease-out}
+.prob-row.winner{color:var(--mint);font-weight:600}
+.prob-row.winner .bar{background:var(--mint)}
+.value{text-align:right;font-variant-numeric:tabular-nums}
+.status{margin:16px 0 0;min-height:20px;font-size:12px;color:var(--muted);line-height:1.5}
+.status.error{color:var(--danger)}
+footer{margin-top:24px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:12px}
+footer strong{font-weight:500;color:var(--text)}
+footer a{color:var(--mint)}
+@media(max-width:800px){main{padding:26px 16px 24px}header{align-items:start;flex-direction:column;gap:13px;margin-bottom:20px}.layout{grid-template-columns:1fr;gap:14px}.panel{padding:16px}.drawing-frame{max-width:480px}.prediction{font-size:110px}.result-top{grid-template-columns:1fr 140px}.architecture{white-space:normal}footer{flex-direction:column;gap:5px}}
+@media(max-width:370px){.result-top{grid-template-columns:1fr 112px}.prediction{font-size:88px}.kbd{display:none}.panel{padding:13px}.actions button{padding:8px 12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to the page</a>
-  <div class="paper-grain" aria-hidden="true"></div>
-  <div class="notebook-shell">
-    <header class="masthead">
-      <div class="masthead-top"><span>A working notebook</span><a href="https://github.com/sujansil" target="_blank" rel="noopener noreferrer">GitHub / sujansil</a></div>
-      <div class="masthead-main">
-        <a class="signature" href="#/" aria-label="Sujan Kumar Sil, home">Sujan Kumar Sil</a>
-        <nav aria-label="Main navigation"><a href="#/work" data-nav="work">Work</a><span aria-hidden="true">/</span><a href="#/notebook" data-nav="notebook">Notebook</a><span aria-hidden="true">/</span><a href="#/about" data-nav="about">About</a><span aria-hidden="true">/</span><a href="#/contact" data-nav="contact">Contact</a></nav>
+<main>
+  <header>
+    <div>
+      <p class="eyebrow">AI from scratch</p>
+      <h1>Handwritten digits</h1>
+      <p class="subtitle">Draw a number from 0 to 9 and see what my neural network predicts.</p>
+    </div>
+    <div class="architecture"><strong>784 → 32 → 10</strong> &nbsp; / &nbsp; Trained in pure Python</div>
+  </header>
+
+  <section class="layout" aria-label="Digit recognition workspace">
+    <div class="panel">
+      <div class="panel-head"><h2>Draw a digit</h2><span class="kbd">Mouse, pen or touch</span></div>
+      <div class="drawing-frame">
+        <canvas id="drawing" width="448" height="448" aria-label="Freehand digit drawing canvas"></canvas>
+        <div class="placeholder" id="placeholder">
+          <div>
+            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M5 23v4h4L26 10l-4-4L5 23Z M19 9l4 4 M5 23l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Draw here</span>
+          </div>
+        </div>
       </div>
-    </header>
-    <main id="main" tabindex="-1"><p class="loading-message">Opening the notebook…</p></main>
-    <noscript><p>This notebook needs JavaScript to open its pages. The projects are also available on <a href="https://github.com/sujansil">GitHub</a>.</p></noscript>
-    <footer class="footer"><a href="#/" class="footer-name">Sujan's notebook</a><span>Always room for another page.</span><a href="#/about?section=colophon">About the handwriting</a></footer>
-  </div>
-  <div id="announcement" class="sr-only" aria-live="polite"></div>
+      <div class="actions">
+        <button id="clear" class="secondary" type="button">Clear</button>
+        <button id="predict" class="primary" type="button" disabled>Recognise digit <span aria-hidden="true">→</span></button>
+      </div>
+      <div class="brush-row">
+        <label for="brush">Stroke width</label>
+        <input id="brush" type="range" min="14" max="48" value="32" step="2">
+        <output id="brush-value" for="brush">32</output>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Model prediction</h2><span class="kbd">Forward pass</span></div>
+      <div class="result-top">
+        <div>
+          <p class="result-label">Predicted digit</p>
+          <div class="prediction empty" id="digit" aria-live="polite">—</div>
+          <div class="prob-summary" id="confidence">No prediction yet</div>
+        </div>
+        <div>
+          <p class="preview-label">Model input · 28 × 28</p>
+          <div class="preview-wrap">
+            <canvas id="preview" width="28" height="28" aria-label="Preprocessed model input"></canvas>
+            <div class="preview-empty" id="preview-empty">Awaiting input</div>
+          </div>
+        </div>
+      </div>
+      <div class="distribution-title"><h2>Class probabilities</h2><span>0–100%</span></div>
+      <div id="probabilities" class="probabilities" aria-label="Predicted probabilities for digits zero to nine"></div>
+      <p id="status" class="status" role="status">Draw a digit to begin.</p>
+    </div>
+  </section>
+  <footer>
+    <span><strong>Runs in your browser.</strong> No drawing is uploaded. <a href="https://github.com/sujansil/HandWritten_Digit_Recognizer">Source on GitHub</a></span>
+    <span>28 × 28 input · 25,450 trainable parameters</span>
+  </footer>
+</main>
+<noscript><p style="max-width:1150px;margin:0 auto;padding:0 28px 28px;color:#9daeb4">This demo needs JavaScript. The source and the Python version are on <a style="color:#a9f2c6" href="https://github.com/sujansil/HandWritten_Digit_Recognizer">GitHub</a>.</p></noscript>
+<script>
+"use strict";
+// ---- Inference: a browser port of prepare_digit() (draw_digit.py) and forward() (neural_network.py). ----
+// Crop, area resampling and intensity centring follow the Python code; the weights are model_full_best.json.
+// Browser port of sujansil/HandWritten_Digit_Recognizer's preprocessing and forward pass.
+// The original model and training remain in that repository; inference uses its saved weights.
+function pythonRound(x){const f=Math.floor(x),d=x-f;return d===.5?(f%2===0?f:f+1):Math.round(x)}
+
+function prepareDigit(ink,size=112){
+  if(ink.length!==size*size)throw new Error('Incorrect raster dimensions');
+  let left=size,right=-1,top=size,bottom=-1;
+  for(let i=0;i<ink.length;i++)if(ink[i]>0){const x=i%size,y=Math.floor(i/size);left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)}
+  if(right<left)return null;
+  const width=right-left+1,height=bottom-top+1,scale=20/Math.max(width,height);
+  const w=Math.max(1,pythonRound(width*scale)),h=Math.max(1,pythonRound(height*scale));
+  const digit=Array.from({length:h},()=>Array(w).fill(0));
+  for(let r=0;r<h;r++){
+    const y0=r*height/h,y1=(r+1)*height/h;
+    for(let c=0;c<w;c++){
+      const x0=c*width/w,x1=(c+1)*width/w;let total=0;
+      for(let sy=Math.floor(y0);sy<Math.min(height,Math.ceil(y1));sy++){
+        const wy=Math.min(y1,sy+1)-Math.max(y0,sy);
+        for(let sx=Math.floor(x0);sx<Math.min(width,Math.ceil(x1));sx++){
+          const wx=Math.min(x1,sx+1)-Math.max(x0,sx);
+          total+=ink[(top+sy)*size+left+sx]*wx*wy;
+        }
+      }
+      digit[r][c]=Math.min(1,Math.max(0,total/((x1-x0)*(y1-y0))));
+    }
+  }
+  let mass=0,cx=0,cy=0;
+  for(let r=0;r<h;r++)mass+=digit[r].reduce((sum,p)=>sum+p,0);
+  for(let r=0;r<h;r++)for(let c=0;c<w;c++){const p=digit[r][c];cx+=c*p;cy+=r*p}
+  if(mass===0)return null;
+  cx/=mass;cy/=mass;
+  const ox=Math.max(0,Math.min(28-w,pythonRound(13.5-cx))),oy=Math.max(0,Math.min(28-h,pythonRound(13.5-cy)));
+  const result=Array(784).fill(0);
+  for(let r=0;r<h;r++)for(let c=0;c<w;c++)result[(oy+r)*28+ox+c]=digit[r][c];
+  return result;
+}
+
+function validateModel(model){
+  const shape=(m,r,c)=>Array.isArray(m)&&m.length===r&&m.every(row=>Array.isArray(row)&&row.length===c&&row.every(Number.isFinite));
+  if(!shape(model.W1,32,784)||!shape(model.W2,10,32)||!Array.isArray(model.b1)||model.b1.length!==32||!model.b1.every(Number.isFinite)||!Array.isArray(model.b2)||model.b2.length!==10||!model.b2.every(Number.isFinite))throw new Error('The checkpoint has unexpected dimensions');
+  return model;
+}
+
+function infer(x,model){
+  if(x.length!==784||!x.every(Number.isFinite))throw new Error('Invalid model input');
+  const h=model.W1.map((row,i)=>Math.max(0,row.reduce((s,w,j)=>s+w*x[j],0)+model.b1[i]));
+  const logits=model.W2.map((row,i)=>row.reduce((s,w,j)=>s+w*h[j],0)+model.b2[i]);
+  const maximum=Math.max(...logits),exp=logits.map(z=>Math.exp(z-maximum)),sum=exp.reduce((a,b)=>a+b,0);
+  const probabilities=exp.map(p=>p/sum);
+  if(!probabilities.every(Number.isFinite))throw new Error('Non-finite model output');
+  return {prediction:probabilities.indexOf(Math.max(...probabilities)),probabilities};
+}
+
+const canvas = document.getElementById("drawing");
+const ctx = canvas.getContext("2d", {willReadFrequently:true});
+const preview = document.getElementById("preview");
+const previewCtx = preview.getContext("2d");
+const predictButton = document.getElementById("predict");
+const clearButton = document.getElementById("clear");
+const brush = document.getElementById("brush");
+const placeholder = document.getElementById("placeholder");
+const digit = document.getElementById("digit");
+const confidence = document.getElementById("confidence");
+const previewEmpty = document.getElementById("preview-empty");
+const status = document.getElementById("status");
+const rows = [];
+for (let i=0; i<10; i++) {
+  const row = document.createElement("div");
+  row.className = "prob-row";
+  const label = document.createElement("span");
+  label.textContent = i;
+  const track = document.createElement("div");
+  track.className = "track";
+  const bar = document.createElement("div");
+  bar.className = "bar";
+  track.append(bar);
+  const value = document.createElement("span");
+  value.className = "value";
+  value.textContent = "—";
+  row.append(label,track,value);
+  document.getElementById("probabilities").append(row);
+  rows.push({row, bar, value});
+}
+
+let drawing = false;
+let activePointer = null;
+let hasInk = false;
+let previous = null;
+let revision = 0;
+let busy = false;
+let modelPromise = null;
+function loadModel() {
+  if (!modelPromise) {
+    modelPromise = fetch("model_full_best.json")
+      .then(r => { if (!r.ok) throw new Error("Could not load the model file."); return r.json(); })
+      .then(validateModel)
+      .catch(e => { modelPromise = null; throw e; });
+  }
+  return modelPromise;
+}
+loadModel().catch(() => {});
+
+function fillBlack(context, width, height) {
+  context.fillStyle = "#000";
+  context.fillRect(0,0,width,height);
+}
+function setStatus(message,error=false) {
+  status.textContent = message;
+  status.classList.toggle("error",error);
+}
+function resetResult() {
+  digit.textContent = "—";
+  digit.classList.add("empty");
+  confidence.textContent = "No prediction yet";
+  fillBlack(previewCtx,28,28);
+  previewEmpty.hidden = false;
+  rows.forEach(({row,bar,value})=>{
+    row.classList.remove("winner");
+    bar.style.width = "0%";
+    value.textContent = "—";
+  });
+}
+function invalidate() {
+  revision++;
+  busy = false;
+  predictButton.innerHTML = 'Recognise digit <span aria-hidden="true">→</span>';
+  resetResult();
+}
+function clear() {
+  if(activePointer !== null && canvas.hasPointerCapture(activePointer)) {
+    canvas.releasePointerCapture(activePointer);
+  }
+  drawing = false;
+  activePointer = null;
+  previous = null;
+  hasInk = false;
+  invalidate();
+  fillBlack(ctx,canvas.width,canvas.height);
+  placeholder.hidden = false;
+  predictButton.disabled = true;
+  setStatus("Draw a digit to begin.");
+}
+function point(event) {
+  const bounds = canvas.getBoundingClientRect();
+  return {
+    x:(event.clientX-bounds.left)*canvas.width/bounds.width,
+    y:(event.clientY-bounds.top)*canvas.height/bounds.height
+  };
+}
+function dot(p) {
+  ctx.fillStyle="#fff";
+  ctx.beginPath();
+  ctx.arc(p.x,p.y,Number(brush.value)/2,0,Math.PI*2);
+  ctx.fill();
+}
+canvas.addEventListener("pointerdown",e=>{
+  if (activePointer !== null || (e.pointerType==="mouse" && e.button!==0)) return;
+  e.preventDefault();
+  invalidate();
+  activePointer=e.pointerId;
+  canvas.setPointerCapture(e.pointerId);
+  drawing=true;
+  hasInk=true;
+  previous=point(e);
+  dot(previous);
+  placeholder.hidden=true;
+  predictButton.disabled=false;
+  setStatus("Ready to recognise.");
+});
+canvas.addEventListener("pointermove",e=>{
+  if(!drawing || activePointer !== e.pointerId) return;
+  e.preventDefault();
+  const samples = typeof e.getCoalescedEvents==="function" ? e.getCoalescedEvents() : [];
+  for (const sample of samples.length ? samples : [e]) {
+    const next=point(sample);
+    ctx.strokeStyle="#fff";
+    ctx.lineWidth=Number(brush.value);
+    ctx.lineCap="round";
+    ctx.lineJoin="round";
+    ctx.beginPath();
+    ctx.moveTo(previous.x,previous.y);
+    ctx.lineTo(next.x,next.y);
+    ctx.stroke();
+    previous=next;
+  }
+});
+function end(e) {
+  if (activePointer!==e.pointerId) return;
+  drawing=false;
+  activePointer=null;
+  previous=null;
+}
+canvas.addEventListener("pointerup",end);
+canvas.addEventListener("pointercancel",end);
+canvas.addEventListener("lostpointercapture",end);
+brush.addEventListener("input",()=>document.getElementById("brush-value").value=brush.value);
+
+const raster = document.createElement("canvas");
+raster.width=raster.height=112;
+const rasterCtx=raster.getContext("2d",{willReadFrequently:true});
+function readPixels() {
+  fillBlack(rasterCtx,112,112);
+  rasterCtx.imageSmoothingEnabled=true;
+  rasterCtx.drawImage(canvas,0,0,112,112);
+  const rgba=rasterCtx.getImageData(0,0,112,112).data;
+  const values=[];
+  for(let i=0;i<rgba.length;i+=4) values.push(rgba[i] < 3 ? 0 : rgba[i]);
+  return values;
+}
+function showResult(data) {
+  const probs=data.probabilities;
+  const winner=data.prediction;
+  digit.textContent=winner;
+  digit.classList.remove("empty");
+  confidence.textContent=(probs[winner]*100).toFixed(2)+"% probability";
+  const image=previewCtx.createImageData(28,28);
+  for(let i=0;i<784;i++) {
+    const p=Math.round(data.pixels[i]*255);
+    image.data[i*4]=image.data[i*4+1]=image.data[i*4+2]=p;
+    image.data[i*4+3]=255;
+  }
+  previewCtx.putImageData(image,0,0);
+  previewEmpty.hidden=true;
+  rows.forEach(({row,bar,value},i)=>{
+    const percent=100*probs[i];
+    row.classList.toggle("winner",i===winner);
+    bar.style.width=percent+"%";
+    value.textContent=percent.toFixed(2)+"%";
+  });
+}
+async function predict() {
+  if(!hasInk || busy || drawing) return;
+  const current=++revision;
+  busy=true;
+  predictButton.disabled=true;
+  predictButton.textContent="Recognising…";
+  setStatus("Running the model in your browser…");
+  const start=performance.now();
+  try {
+    const model=await loadModel();
+    const features=prepareDigit(readPixels().map(v=>v/255));
+    if(!features) throw new Error("Draw a digit first.");
+    const {prediction,probabilities}=infer(features,model);
+    if(current!==revision) return;
+    showResult({prediction,probabilities,pixels:features});
+    setStatus("Prediction completed in "+Math.max(1,Math.round(performance.now()-start))+" ms.");
+  } catch(e) {
+    if(current===revision) {
+      setStatus("Could not recognise digit. "+e.message,true);
+    }
+  } finally {
+    if(current===revision) {
+      busy=false;
+      predictButton.disabled=!hasInk;
+      predictButton.innerHTML='Recognise digit <span aria-hidden="true">→</span>';
+    }
+  }
+}
+clearButton.addEventListener("click",clear);
+predictButton.addEventListener("click",predict);
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape") clear();
+  if(e.key==="Enter" && !["BUTTON","INPUT"].includes(document.activeElement.tagName)){
+    e.preventDefault();
+    predict();
+  }
+});
+clear();
+</script>
 </body>
 </html>
- 
